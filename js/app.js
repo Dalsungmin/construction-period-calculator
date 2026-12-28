@@ -196,6 +196,7 @@ $('aiAsk').onclick = async () => {
   if (!question) return;
   $('aiAsk').disabled = true;
   $('aiA').textContent = '답변 생성 중...';
+  $('aiA').classList.add('loading');  
   try {
     const context = collectContext();
     const r = await fetch('/api/ask', {
@@ -211,6 +212,7 @@ $('aiAsk').onclick = async () => {
   } catch (e) {
     $('aiA').textContent = '오류: ' + e.message;
   } finally {
+    $('aiA').classList.remove('loading');
     $('aiAsk').disabled = false;
   }
 };
@@ -222,3 +224,11 @@ $('aiLog').onclick = () => {
   });
   a.click();
 };
+
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  $('aiQ').value = c.textContent; $('aiQ').focus();
+});
+$('aiQ').onkeydown = e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('aiAsk').click(); }
+};
+
