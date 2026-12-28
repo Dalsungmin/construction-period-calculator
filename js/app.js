@@ -159,3 +159,66 @@ async function doActual() {
 $('actualBtn').onclick = doActual;
 
 init().catch(e => showError('데이터 불러오기 실패: ' + e.message));
+
+// ===== AI 질의 =====
+function collectContext() {
+  const acts = [...$('acts').tBodies[0].rows].map(tr => {
+    const g = c => tr.querySelector(c).value;
+    return {
+      공종명: g('.name'), 수량: g('.qty'), '1일작업량': g('.rate'), 조수: g('.crew'),
+      추가일수: g('.extra'), '작업일수(직접)': g('.direct'),
+      기상조건: tr.querySelector('.preset').selectedOptions[0]?.text ?? ''
+    };
+  });
+  const ctx = {
+    기본조건: {
+      관측지점: $('station').selectedOptions[0]?.text, 착공일: $('start').value,
+      준비기간유형: $('prepType').selectedOptions[0]?.text, 준비기간: $('prepDays').value,
+      정리기간: $('cleanDays').value,
+      미세먼지반영: $('dust').checked, 월비작업일반올림: $('round').checked
+    },
+    공종입력: acts
+  };
+  if (last) ctx.산정결과 = {
+    총공사기간: last.total, 준공예정일: fmt(last.finish),
+    준비기간: last.prepDays, 정리기간: last.cleanDays,
+    공종별: last.results.map(r => ({
+      공종: r.name, 착수: fmt(cursorToDate(r.begin)), 완료: fmt(cursorToDate(r.end)),
+      작업일: r1(r.workDays), 비작업일: r1(r.nonWork), 기간: r1(r.duration)
+    })),
+    회귀식검증: $('verifyOut').textContent || '미실시'
+  };
+  return JSON.stringify(ctx, null, 1);
+}
+
+$('aiAsk').onclick = async () => {
+  const question = $('aiQ').value.trim();
+  if (!question) return;
+  $('aiAsk').disabled = true;
+  $('aiA').textContent = '답변 생성 중...';
+  try {
+    const context = collectContext();
+    const r = await fetch('/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, context })
+    });
+    if (!r.ok && r.status !== 400) throw new Error(`서버 응답 ${r.status}`);
+    const { answer } = await r.json();
+    $('aiA').textContent = answer;
+    const log = JSON.parse(localStorage.aiLog || '[]');
+    log.push({ time: new Date().toISOString(), question, context, answer });
+    localStorage.aiLog = JSON.stringify(log);
+  } catch (e) {
+    $('aiA').textContent = '오류: ' + e.message;
+  } finally {
+    $('aiAsk').disabled = false;
+  }
+};
+
+$('aiLog').onclick = () => {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([localStorage.aiLog || '[]'], { type: 'application/json' })),
+    download: 'ai_질의기록.json'
+  });
+  a.click();
+};
