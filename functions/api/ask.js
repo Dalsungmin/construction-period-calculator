@@ -4,7 +4,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ answer: '질문이 비었거나 너무 깁니다.' }, { status: 400 });
 
   const r = await fetch(
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
