@@ -34,8 +34,34 @@
     #simSummary{font-size:14px;line-height:1.7;margin-bottom:10px}
     .pos{color:#dc2626;font-weight:700}.neg{color:#2563eb}
     .card input[type=file]{padding:8px}
-    #aiQ{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}
-    #aiA{margin-top:12px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+    .ai-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+    .ai-head h2{margin:0}
+    .ai-head .hint{margin:2px 0 0}
+    .ai-icon{width:40px;height:40px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;
+      background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:18px}
+    .ai-box{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;transition:.2s}
+    .ai-box:focus-within{border-color:#6366f1;box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+    .card #aiQ{width:100%;min-height:84px;border:0;outline:0;resize:none;padding:14px 16px;
+      font:inherit;font-size:14px;line-height:1.6;background:transparent;box-sizing:border-box}
+    .ai-bar{display:flex;justify-content:space-between;align-items:center;
+      padding:8px 10px 8px 16px;background:#f8fafc;border-top:1px solid var(--line)}
+    .ai-tip{font-size:12px;color:var(--sub)}
+    .ai-actions{display:flex;gap:8px}
+    .card .ai-actions button{width:auto;margin:0;padding:8px 14px;font-size:13px;border-radius:9px}
+    .card .ai-ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+    .card .ai-ghost:hover{background:#fff;color:var(--text)}
+    .card .ai-send{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:0;font-weight:600}
+    .card .ai-send:disabled{opacity:.6;cursor:wait}
+    .ai-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .card .chip{width:auto;margin:0;padding:6px 12px;font-size:12px;border-radius:999px;
+      background:#f1f5f9;color:var(--text);border:1px solid transparent}
+    .card .chip:hover{background:#eef2ff;border-color:#c7d2fe;color:#4f46e5}
+    #aiA{margin-top:16px;padding:16px 18px;border-radius:12px;background:#f8fafc;
+      border-left:4px solid #8b5cf6;font-size:14px;line-height:1.8;white-space:pre-wrap}
+    #aiA:empty{display:none}
+    #aiA.loading{color:var(--sub);animation:aiPulse 1.2s infinite}
+    @keyframes aiPulse{50%{opacity:.4}}
+    @media(max-width:600px){.ai-tip{display:none}}
 
 
   </style>
@@ -169,15 +195,35 @@
     </section>
 
     <!-- AI 질의 -->
-    <section class="card" id="aiCard">
-      <h2>AI 질의 <small class="hint">(참고 의견이며 판정 근거가 아님)</small></h2>
-      <textarea id="aiQ" rows="3" placeholder="예: 2번 공종의 1일 작업량이 가이드라인 기준과 맞는지 확인할 점은?"></textarea>
-      <div class="btns">
-        <button type="button" id="aiAsk">질문</button>
-        <button type="button" class="sub" id="aiLog">질의 기록 다운로드</button>
+<section class="card" id="aiCard">
+  <div class="ai-head">
+    <div class="ai-icon">✦</div>
+    <div>
+      <h2>AI 질의</h2>
+      <p class="hint">입력 조건과 산정 결과를 바탕으로 답변합니다 · 참고 의견이며 판정 근거가 아닙니다</p>
+    </div>
+  </div>
+
+  <div class="ai-box">
+    <textarea id="aiQ" rows="3" placeholder="예: 2번 공종의 1일 작업량이 가이드라인 기준과 맞는지 확인할 점은?"></textarea>
+    <div class="ai-bar">
+      <span class="ai-tip">Ctrl + Enter로 전송</span>
+      <div class="ai-actions">
+        <button type="button" class="ai-ghost" id="aiLog">기록 다운로드</button>
+        <button type="button" class="ai-send" id="aiAsk">질문하기 ➤</button>
       </div>
-      <div id="aiA"></div>
-    </section>
+    </div>
+  </div>
+
+  <div class="ai-chips">
+    <button type="button" class="chip">산정된 공사기간이 적정한가요?</button>
+    <button type="button" class="chip">비작업일이 많은 이유는?</button>
+    <button type="button" class="chip">공기를 단축할 방법은?</button>
+  </div>
+
+  <div id="aiA"></div>
+</section>
+
 
 
   </main>
