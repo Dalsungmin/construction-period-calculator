@@ -161,6 +161,60 @@ $('actualBtn').onclick = doActual;
 init().catch(e => showError('데이터 불러오기 실패: ' + e.message));
 
 // ===== AI 질의 =====
+// 마크다운 변환 (링크는 새 탭)
+DOMPurify.addHook('afterSanitizeAttributes', n => {
+  if (n.tagName === 'A') { n.target = '_blank'; n.rel = 'noopener'; }
+});
+const renderMd = t => DOMPurify.sanitize(marked.parse(t ?? '', { breaks: true }));
+
+// 파일 첨부 (최대 5개, 합계 10MB)
+const MAX_FILES = 5, MAX_BYTES = 10 * 1024 * 1024;
+const TEXT_EXT = /\.(txt|csv|md|json)$/i;
+let aiFiles = [];
+
+const readAs = (file, how) => new Promise((ok, ng) => {
+  const fr = new FileReader();
+  fr.onload = () => ok(fr.result); fr.onerror = () => ng(fr.error);
+  fr[how](file);
+});
+async function readText(file) {   // UTF-8로 읽고, 실패하면 EUC-KR(기상청 CSV)로 읽기
+  const buf = await readAs(file, 'readAsArrayBuffer');
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('euc-kr').decode(buf); }
+}
+
+async function addFiles(list) {
+  for (const f of list) {
+    const used = aiFiles.reduce((s, x) => s + x.size, 0);
+    if (aiFiles.length >= MAX_FILES) { alert(`최대 ${MAX_FILES}개까지 첨부할 수 있습니다`); break; }
+    if (used + f.size > MAX_BYTES) { alert(`${f.name}: 첨부 합계 10MB를 넘습니다`); continue; }
+    if (TEXT_EXT.test(f.name)) {
+      aiFiles.push({ name: f.name, size: f.size, kind: 'text', text: (await readText(f)).slice(0, 100000) });
+    } else if (f.type.startsWith('image/') || f.type === 'application/pdf') {
+      const url = await readAs(f, 'readAsDataURL');
+      aiFiles.push({ name: f.name, size: f.size, kind: 'inline', mimeType: f.type, data: url.split(',')[1] });
+    } else alert(`${f.name}: 지원하지 않는 형식입니다`);
+  }
+  renderFiles();
+}
+
+function renderFiles() {
+  $('aiFiles').innerHTML = '';
+  aiFiles.forEach((f, i) => {
+    const el = Object.assign(document.createElement('span'), { className: 'ai-file', textContent: f.name });
+    const x = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: '삭제' });
+    x.onclick = () => { aiFiles.splice(i, 1); renderFiles(); };
+    el.append(x);
+    $('aiFiles').append(el);
+  });
+}
+
+$('aiFile').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+const aiBox = document.querySelector('.ai-box');
+aiBox.ondragover = e => { e.preventDefault(); aiBox.classList.add('drag'); };
+aiBox.ondragleave = () => aiBox.classList.remove('drag');
+aiBox.ondrop = e => { e.preventDefault(); aiBox.classList.remove('drag'); addFiles([...e.dataTransfer.files]); };
+
 function collectContext() {
   const acts = [...$('acts').tBodies[0].rows].map(tr => {
     const g = c => tr.querySelector(c).value;
@@ -194,20 +248,22 @@ function collectContext() {
 $('aiAsk').onclick = async () => {
   const question = $('aiQ').value.trim();
   if (!question) return;
+  const files = aiFiles;
   $('aiAsk').disabled = true;
-  $('aiA').textContent = '답변 생성 중...';
-  $('aiA').classList.add('loading');  
+  $('aiA').classList.add('loading');
+  $('aiA').textContent = files.length ? `첨부 ${files.length}개 분석 중...` : '답변 생성 중...';
   try {
     const context = collectContext();
     const r = await fetch('/api/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, context })
+      body: JSON.stringify({ question, context, files })
     });
     if (!r.ok && r.status !== 400) throw new Error(`서버 응답 ${r.status}`);
     const { answer } = await r.json();
-    $('aiA').textContent = answer;
+    $('aiA').innerHTML = renderMd(answer);
+    aiFiles = []; renderFiles();
     const log = JSON.parse(localStorage.aiLog || '[]');
-    log.push({ time: new Date().toISOString(), question, context, answer });
+    log.push({ time: new Date().toISOString(), question, files: files.map(f => f.name), context, answer });
     localStorage.aiLog = JSON.stringify(log);
   } catch (e) {
     $('aiA').textContent = '오류: ' + e.message;
